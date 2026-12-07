@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bivrotha HTML quickstart</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; }
+      #banner { position: fixed; bottom: 16px; left: 16px; right: 16px; padding: 16px; background: #111; color: #fff; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>Bivrotha HTML quickstart</h1>
+    <p>Analytics consent: <strong id="status"></strong></p>
+    <button type="button" id="click">Track a click</button>
+    <button type="button" id="identify">Identify as user_123</button>
+    <button type="button" id="withdraw">Withdraw consent</button>
+
+    <div id="banner" role="dialog" aria-label="Cookie consent" hidden>
+      We use first-party analytics to improve this site.
+      <button type="button" id="accept">Accept</button>
+      <button type="button" id="decline">Decline</button>
+    </div>
+
+    <script type="module">
+      // Resolves once @bivrotha/sdk is published to npm; see README.
+      import { identify, init, track } from "https://cdn.jsdelivr.net/npm/@bivrotha/sdk@0.1/dist/full.js";
+
+      const PROPERTY_KEY = "pk_your_property_key"; // your public property key
+
+      // Consent gate: the SDK stores and sends nothing until this says "granted".
+      const KEY = "bivrotha-consent";
+      const listeners = new Set();
+      const status = () => localStorage.getItem(KEY) ?? "unknown";
+      const gate = {
+        status: (purpose) => (purpose === "analytics" ? status() : "denied"),
+        subscribe(fn) {
+          listeners.add(fn);
+          return () => listeners.delete(fn);
+        },
+      };
+      const render = () => {
+        document.getElementById("status").textContent = status();
+        document.getElementById("banner").hidden = status() !== "unknown";
+      };
+      const setConsent = (granted) => {
+        localStorage.setItem(KEY, granted ? "granted" : "denied");
+        listeners.forEach((fn) => fn());
+        render();
+      };
+
+      init({ propertyKey: PROPERTY_KEY, consent: gate });
+      track("page_view", { path: location.pathname }); // held in memory until the banner is answered
+      render();
+
+      document.getElementById("accept").onclick = () => setConsent(true);
+      document.getElementById("decline").onclick = () => setConsent(false);
+      document.getElementById("withdraw").onclick = () => setConsent(false);
+      document.getElementById("click").onclick = () => track("cta_clicked", { cta: "demo" });
+      document.getElementById("identify").onclick = () => identify({ accountId: "user_123" });
+    </script>
+  </body>
+</html>
