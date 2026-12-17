@@ -1,0 +1,14 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: smoke (page serves and imports the SDK)
+        run: |
+          python3 -m http.server 8000 & sleep 1
+          curl -sf localhost:8000/index.html | grep -q '@bivrotha/sdk'
