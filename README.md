@@ -22,4 +22,4 @@ There is no build, so no `.env`: the only setting is `PROPERTY_KEY` in `index.ht
 
 ## Limitation: the SDK must be published first
 
-The page imports the SDK from jsDelivr's npm CDN (`@bivrotha/sdk@0.1`). Until `@bivrotha/sdk` is on npm that URL returns 404. The GitHub mirror cannot stand in: it holds TypeScript source, not the built `dist/` bundle, so `cdn.jsdelivr.net/gh/...` has nothing to serve. Until then, build the SDK yourself (`git clone https://github.com/bivrotha/bivrotha-js && cd bivrotha-js && npm install && npm run build`), copy `dist/` next to `index.html` and import `./dist/full.js`.
+The page imports the SDK from jsDelivr's npm CDN (`@bivrotha/sdk@0.1`).
