@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bivrotha HTML quickstart: a personalised hero</title>
+  </head>
+  <body>
+    <section id="hero">Welcome</section>
+    <button type="button" id="signup">Sign up</button>
+
+    <div id="banner" role="dialog" aria-label="Cookie consent" hidden>
+      We use first-party analytics and personalisation.
+      <button type="button" id="accept">Accept</button>
+      <button type="button" id="decline">Decline</button>
+    </div>
+
+    <script type="module">
+      import { features, init, track } from "https://cdn.jsdelivr.net/npm/@bivrotha/sdk@0.4.1/dist/full.js";
+
+      // region: gate
+      // Your own banner. The SDK sends nothing until this gate says "granted" for a purpose.
+      const KEY = "bivrotha-consent"; // the purposes the visitor accepted, for example ["analytics","personalization"]
+      const listeners = new Set();
+      const stored = () => JSON.parse(localStorage.getItem(KEY) ?? "null");
+      const gate = {
+        status(purpose) {
+          const accepted = stored();
+          return accepted === null ? "unknown" : accepted.includes(purpose) ? "granted" : "denied";
+        },
+        subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
+      };
+      // endregion: gate
+
+      // region: init
+      init({ propertyKey: "bvp_...", consent: gate, autocapture: true });
+      // endregion: init
+
+      // region: page
+      document.querySelector("#signup").addEventListener("click", () => track("signup_click", { place: "hero" }));
+
+      // Personalise once consent allows it. features() returns {} without personalisation consent.
+      async function personalise() {
+        const f = await features(["affinity:*", "intent"]);
+        if ((f["affinity:travel"] ?? 0) > 0.5) document.querySelector("#hero").textContent = "Your next trip starts here";
+      }
+
+      const banner = document.querySelector("#banner");
+      banner.hidden = stored() !== null;
+      const answer = (purposes) => {
+        localStorage.setItem(KEY, JSON.stringify(purposes));
+        listeners.forEach((fn) => fn());
+        banner.hidden = true;
+        void personalise();
+      };
+      document.querySelector("#accept").addEventListener("click", () => answer(["analytics", "personalization"]));
+      document.querySelector("#decline").addEventListener("click", () => answer([]));
+      void personalise();
+      // endregion: page
+    </script>
+  </body>
+</html>
