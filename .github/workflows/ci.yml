@@ -1,0 +1,45 @@
+name: ci
+on:
+  push: { branches: [main, "ci/**"] }
+  pull_request:
+  schedule: [{ cron: "0 6 * * 1" }]
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: smoke (the pages serve and import the SDK)
+        run: |
+          python3 -m http.server 8000 & sleep 1
+          curl -sf localhost:8000/index.html | grep -q '@bivrotha/sdk'
+          curl -sf localhost:8000/hero.html | grep -q '@bivrotha/sdk'
+  # The quickstart page in a browser, against the sandbox property: accept the banner, and the page's
+  # events must reach the edge as test events. Skipped (not failed) when the secrets are absent.
+  sandbox:
+    runs-on: ubuntu-latest
+    env:
+      BIVROTHA_SANDBOX_PROPERTY: ${{ secrets.BIVROTHA_SANDBOX_PROPERTY }}
+      BIVROTHA_SANDBOX_SECRET: ${{ secrets.BIVROTHA_SANDBOX_SECRET }}
+      BIVROTHA_SANDBOX_PUBLIC_KEY: ${{ secrets.BIVROTHA_SANDBOX_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: sandbox (event status test)
+        run: |
+          [ -n "$BIVROTHA_SANDBOX_SECRET" ] || { echo "no sandbox secrets (a fork, or none set): skipped"; exit 0; }
+          sed -i "s/bvp_\.\.\./$BIVROTHA_SANDBOX_PUBLIC_KEY/" hero.html
+          python3 -m http.server 4173 >/dev/null 2>&1 &
+          sleep 1
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+          node .github/sandbox-check.mjs browser http://localhost:4173/hero.html --click Accept
+          node .github/sandbox-check.mjs verify
+  package-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node .github/check-links.mjs --package .
